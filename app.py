@@ -65,85 +65,617 @@ def load_reviews_sample():
 
 HTML_PAGE = """
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Groww Product Pulse & MCP Workflow (Milestone 5)</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Groww Product Intelligence & MCP Workflow</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 30px auto; padding: 0 20px; background: #0f172a; color: #f8fafc; }
-    .card { background: #1e293b; border-radius: 10px; padding: 20px; margin-bottom: 20px; border: 1px solid #334155; }
-    button { background: #10b981; color: #06281e; font-weight: 700; border: none; padding: 12px 20px; border-radius: 8px; cursor: pointer; font-size: 15px; }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .approve-btn { background: #3b82f6; color: white; }
-    pre { background: #020617; padding: 14px; border-radius: 8px; overflow-x: auto; white-space: pre-wrap; font-size: 13px; color: #e2e8f0; }
-    h1, h2 { color: #38bdf8; }
-    .badge { background: #334155; padding: 4px 10px; border-radius: 999px; font-size: 12px; }
+    :root {
+      --groww-green: #00D09C;
+      --groww-green-dark: #00B386;
+      --groww-green-soft: #E5FAF5;
+      --groww-blue: #5367FF;
+      --groww-blue-soft: #EEF0FF;
+      --text-primary: #44475B;
+      --text-secondary: #7C7E8C;
+      --bg-page: #F8F9FA;
+      --bg-card: #FFFFFF;
+      --border-light: #ECEDEF;
+      --shadow-sm: 0 2px 10px rgba(68, 71, 91, 0.05);
+      --shadow-md: 0 8px 24px rgba(68, 71, 91, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Navbar */
+    .navbar {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-light);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: 14px 24px;
+    }
+    .nav-inner {
+      max-width: 1020px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #00D09C 0%, #5367FF 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 4px 10px rgba(0, 208, 156, 0.25);
+    }
+    .brand-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.3px;
+    }
+    .brand-sub {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--bg-page);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+    }
+
+    /* Stepper */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .step-pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--bg-page);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-light);
+      transition: all 0.25s ease;
+    }
+    .step-pill.active {
+      background: var(--groww-green-soft);
+      color: var(--groww-green-dark);
+      border-color: var(--groww-green);
+    }
+    .step-pill.done {
+      background: var(--groww-green);
+      color: #FFFFFF;
+      border-color: var(--groww-green);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1020px;
+      margin: 28px auto 60px;
+      padding: 0 20px;
+    }
+
+    /* Hero Action Card */
+    .hero-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .hero-text h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+    }
+    .hero-text p {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      padding: 13px 22px;
+      border-radius: 10px;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-groww {
+      background: var(--groww-green);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(0, 208, 156, 0.3);
+    }
+    .btn-groww:hover:not(:disabled) {
+      background: var(--groww-green-dark);
+      box-shadow: 0 6px 18px rgba(0, 208, 156, 0.4);
+    }
+
+    .btn-approve {
+      background: var(--groww-blue);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(83, 103, 255, 0.28);
+    }
+    .btn-approve:hover:not(:disabled) {
+      background: #4255E8;
+      box-shadow: 0 6px 18px rgba(83, 103, 255, 0.38);
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2.5px solid rgba(255,255,255,0.35);
+      border-top-color: #FFFFFF;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Cards & Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 780px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+      animation: fadeUp 0.35s ease forwards;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      gap: 10px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .tag-green { background: var(--groww-green-soft); color: var(--groww-green-dark); }
+    .tag-blue { background: var(--groww-blue-soft); color: var(--groww-blue); }
+
+    /* Theme Chips */
+    .theme-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .theme-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      background: var(--bg-page);
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .theme-rank {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--groww-green);
+      color: white;
+      font-size: 11px;
+      font-weight: 800;
+      margin-right: 10px;
+    }
+
+    /* Quotes */
+    .quote-box {
+      background: #FAFAFB;
+      border-left: 3px solid var(--groww-green);
+      padding: 12px 14px;
+      border-radius: 0 10px 10px 0;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+    }
+
+    /* Pulse & Fee Text */
+    .pulse-body {
+      font-size: 14px;
+      line-height: 1.65;
+      color: var(--text-primary);
+      background: var(--bg-page);
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+    }
+
+    .fee-issue-banner {
+      background: #FFF8EB;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 14px;
+    }
+
+    .fee-bullets {
+      margin: 0 0 14px;
+      padding-left: 18px;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-primary);
+    }
+    .fee-bullets li { margin-bottom: 6px; }
+
+    .source-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .source-link {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--groww-green-dark);
+      background: var(--groww-green-soft);
+      padding: 5px 10px;
+      border-radius: 6px;
+      text-decoration: none;
+    }
+    .source-link:hover { text-decoration: underline; }
+
+    /* Approval Gate */
+    .approval-card {
+      border: 1.5px solid #D6DCFF;
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7F8FF 100%);
+    }
+    .approval-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .mcp-status-box {
+      margin-top: 18px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      padding: 16px;
+      display: none;
+    }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-light);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+    .status-row:last-child { border-bottom: none; }
+    details summary {
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-top: 10px;
+    }
+    pre.raw-json {
+      background: #F8F9FA;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 12px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      color: var(--text-primary);
+    }
+    .error-banner {
+      background: #FEF2F2;
+      border: 1px solid #FECACA;
+      color: #B91C1C;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-top: 14px;
+      display: none;
+    }
   </style>
 </head>
 <body>
-  <h1>Groww Review Intelligence & MCP Approval Workflow</h1>
-  <p><span class="badge">Model: qwen/qwen3.8-27b (Free Tier)</span> <span class="badge">Dataset: 84 Groww Reviews</span></p>
 
-  <div class="card">
-    <h2>Step 1–3: Analyze Reviews & Generate Pulse + Fee Explainer</h2>
-    <button id="genBtn" onclick="generateInsights()">Run Review Intelligence & Generate Outputs</button>
-    <p id="status" style="color:#94a3b8;"></p>
-  </div>
-
-  <div id="previewSection" style="display:none;">
-    <div class="card">
-      <h2>Step 1: Review Intelligence (Top 3 Themes, Quotes & Fee Issue)</h2>
-      <pre id="step1Out"></pre>
+  <!-- Groww Style Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-inner">
+      <div class="brand">
+        <div class="brand-logo">G</div>
+        <div>
+          <div class="brand-title">Groww Product Pulse</div>
+        </div>
+        <span class="brand-sub">84 App Reviews • Zapier MCP</span>
+      </div>
+      <div class="stepper">
+        <span id="step1Pill" class="step-pill active">1. Analyze Reviews</span>
+        <span id="step2Pill" class="step-pill">2. Review Pulse & Fee</span>
+        <span id="step3Pill" class="step-pill">3. Approve MCP</span>
+      </div>
     </div>
+  </nav>
 
-    <div class="card">
-      <h2>Step 2: Weekly Product Pulse (&le;250 words)</h2>
-      <pre id="pulseOut"></pre>
-    </div>
+  <main class="container">
+    <!-- Hero Action Card -->
+    <section class="hero-card">
+      <div class="hero-text">
+        <h1>Review Intelligence & Customer Fee Clarity</h1>
+        <p>Extracts top user themes from Groww Play Store feedback, drafts a &le;250-word internal pulse, and prepares a neutral DP/fee explainer with human approval.</p>
+      </div>
+      <div>
+        <button id="genBtn" class="btn btn-groww" onclick="generateInsights()">
+          <span id="genSpinner" class="spinner"></span>
+          <span id="genBtnText">Analyze Groww Reviews</span>
+        </button>
+      </div>
+      <div id="genError" class="error-banner" style="width:100%;"></div>
+    </section>
 
-    <div class="card">
-      <h2>Step 3: Standardized Fee Explainer</h2>
-      <pre id="feeOut"></pre>
-    </div>
+    <!-- Results Section -->
+    <div id="previewSection" style="display:none;">
+      <div class="grid-2">
+        <!-- Step 1 Card -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">Top User Themes & Quotes</h2>
+            <span class="tag tag-green">Step 1 • Intelligence</span>
+          </div>
+          <div id="themesContainer" class="theme-list"></div>
+          <div style="font-size:12px; font-weight:700; color:var(--text-secondary); margin-bottom:8px; text-transform:uppercase;">Supporting User Quotes</div>
+          <div id="quotesContainer"></div>
+        </div>
 
-    <div class="card" style="border-color:#3b82f6;">
-      <h2>Human-in-the-Loop MCP Approval Gate</h2>
-      <p>Review the generated outputs above. Nothing has been logged to Google Docs or drafted in Gmail yet.</p>
-      <button id="approveBtn" class="approve-btn" onclick="approveAndSend()">Approve & Execute MCP (Append Doc + Create Gmail Draft)</button>
-      <pre id="mcpOut" style="margin-top:15px; display:none;"></pre>
+        <!-- Step 2 Card -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">Weekly Product Pulse</h2>
+            <span id="wordCountBadge" class="tag tag-green">0 / 250 Words</span>
+          </div>
+          <div id="pulseContainer" class="pulse-body"></div>
+        </div>
+      </div>
+
+      <!-- Step 3 Card -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Standardized Customer Fee Explainer</h2>
+          <span id="lastCheckedBadge" class="tag tag-blue">Step 3 • Neutral Facts</span>
+        </div>
+        <div id="feeIssueBanner" class="fee-issue-banner"></div>
+        <ul id="feeBulletsList" class="fee-bullets"></ul>
+        <div id="sourceLinksContainer" class="source-links"></div>
+      </div>
+
+      <!-- Approval Gate Card -->
+      <div class="card approval-card">
+        <div class="approval-header">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+              <h2 class="card-title">Human-in-the-Loop MCP Approval Gate</h2>
+              <span class="tag tag-blue">No Auto-Send</span>
+            </div>
+            <p style="margin:0; font-size:13.5px; color:var(--text-secondary);">
+              Verify the pulse and fee explainer above before appending the JSON log to <strong>Google Docs</strong> and creating an unsent <strong>Gmail Draft</strong>.
+            </p>
+          </div>
+          <button id="approveBtn" class="btn btn-approve" onclick="approveAndSend()">
+            <span id="approveSpinner" class="spinner"></span>
+            <span id="approveBtnText">Approve & Execute MCP</span>
+          </button>
+        </div>
+
+        <div id="mcpError" class="error-banner"></div>
+
+        <div id="mcpStatusBox" class="mcp-status-box">
+          <div class="status-row">
+            <span>Google Docs (Append Pulse JSON)</span>
+            <span id="docStatusBadge" class="tag tag-green">Logged</span>
+          </div>
+          <div class="status-row">
+            <span>Gmail (Unsent Draft Created)</span>
+            <span id="gmailStatusBadge" class="tag tag-green">Draft Saved</span>
+          </div>
+          <details>
+            <summary>View Full MCP Execution Payload & Response</summary>
+            <pre id="mcpRawOut" class="raw-json"></pre>
+          </details>
+        </div>
+      </div>
     </div>
-  </div>
+  </main>
 
   <script>
     let latestData = null;
 
     async function generateInsights() {
       const btn = document.getElementById('genBtn');
-      const status = document.getElementById('status');
+      const spinner = document.getElementById('genSpinner');
+      const btnText = document.getElementById('genBtnText');
+      const errBox = document.getElementById('genError');
+
       btn.disabled = true;
-      status.innerText = "Analyzing Groww reviews with qwen/qwen3.8-27b...";
+      spinner.style.display = 'inline-block';
+      btnText.innerText = 'Analyzing 84 Reviews...';
+      errBox.style.display = 'none';
+
       try {
         const res = await fetch('/api/analyze', { method: 'POST' });
         const data = await res.json();
-        if (data.error) throw new Error(data.error);
+        if (!res.ok || data.error) throw new Error(data.error || 'Failed to analyze reviews');
         latestData = data;
-        document.getElementById('step1Out').innerText = JSON.stringify(data.insights, null, 2);
-        document.getElementById('pulseOut').innerText = data.outputs.weekly_pulse;
-        document.getElementById('feeOut').innerText = JSON.stringify(data.outputs.fee_explainer, null, 2);
-        document.getElementById('previewSection').style.display = 'block';
-        status.innerText = "Generated! Review below and click Approve to run MCP actions.";
+
+        // Render Themes
+        const themesEl = document.getElementById('themesContainer');
+        themesEl.innerHTML = '';
+        const top3 = data.insights.top_3_themes || [];
+        top3.forEach((theme, idx) => {
+          const div = document.createElement('div');
+          div.className = 'theme-item';
+          div.innerHTML = `<span><span class="theme-rank">${idx + 1}</span>${theme}</span><span class="tag tag-green">Top ${idx + 1}</span>`;
+          themesEl.appendChild(div);
+        });
+
+        // Render Quotes
+        const quotesEl = document.getElementById('quotesContainer');
+        quotesEl.innerHTML = '';
+        (data.insights.real_user_quotes || []).forEach(q => {
+          const div = document.createElement('div');
+          div.className = 'quote-box';
+          div.innerText = `"${q}"`;
+          quotesEl.appendChild(div);
+        });
+
+        // Render Weekly Pulse
+        const pulseText = data.outputs.weekly_pulse || '';
+        const wordCount = pulseText.trim().split(/\s+/).filter(Boolean).length;
+        document.getElementById('pulseContainer').innerText = pulseText;
+        document.getElementById('wordCountBadge').innerText = `${wordCount} / 250 Words`;
+
+        // Render Fee Explainer
+        const fee = data.outputs.fee_explainer || {};
+        document.getElementById('feeIssueBanner').innerText = `Identified Fee Confusion: ${fee.identified_fee_issue || ''}`;
+        document.getElementById('lastCheckedBadge').innerText = fee.last_checked || 'Verified';
+
+        const bulletsEl = document.getElementById('feeBulletsList');
+        bulletsEl.innerHTML = '';
+        (fee.explanation_bullets || []).forEach(b => {
+          const li = document.createElement('li');
+          li.innerText = b;
+          bulletsEl.appendChild(li);
+        });
+
+        const linksEl = document.getElementById('sourceLinksContainer');
+        linksEl.innerHTML = '';
+        (fee.source_links || []).forEach(url => {
+          const a = document.createElement('a');
+          a.className = 'source-link';
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.innerText = url;
+          linksEl.appendChild(a);
+        });
+
+        // Update Stepper & Show Section
+        document.getElementById('step1Pill').className = 'step-pill done';
+        document.getElementById('step2Pill').className = 'step-pill active';
+        const preview = document.getElementById('previewSection');
+        preview.style.display = 'block';
+        preview.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (e) {
-        status.innerText = "Error: " + e.message;
+        errBox.innerText = 'Error: ' + e.message;
+        errBox.style.display = 'block';
       } finally {
         btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.innerText = 'Re-run Review Analysis';
       }
     }
 
     async function approveAndSend() {
       const btn = document.getElementById('approveBtn');
-      const mcpOut = document.getElementById('mcpOut');
+      const spinner = document.getElementById('approveSpinner');
+      const btnText = document.getElementById('approveBtnText');
+      const errBox = document.getElementById('mcpError');
+      const statusBox = document.getElementById('mcpStatusBox');
+
       btn.disabled = true;
-      mcpOut.style.display = 'block';
-      mcpOut.innerText = "Executing approved MCP actions (Google Docs + Gmail Draft)...";
+      spinner.style.display = 'inline-block';
+      btnText.innerText = 'Executing via Zapier MCP...';
+      errBox.style.display = 'none';
+
       try {
         const res = await fetch('/api/approve-mcp', {
           method: 'POST',
@@ -151,11 +683,20 @@ HTML_PAGE = """
           body: JSON.stringify(latestData)
         });
         const result = await res.json();
-        mcpOut.innerText = JSON.stringify(result, null, 2);
+        if (!res.ok || result.error) throw new Error(result.error || 'MCP call failed');
+
+        document.getElementById('step2Pill').className = 'step-pill done';
+        document.getElementById('step3Pill').className = 'step-pill done';
+        document.getElementById('mcpRawOut').innerText = JSON.stringify(result, null, 2);
+        statusBox.style.display = 'block';
+        statusBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (e) {
-        mcpOut.innerText = "MCP Error: " + e.message;
+        errBox.innerText = 'MCP Error: ' + e.message;
+        errBox.style.display = 'block';
       } finally {
         btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.innerText = 'Approve & Execute MCP';
       }
     }
   </script>
@@ -228,7 +769,6 @@ def mcp_rpc_call(method: str, params: dict, req_id: int = 1, session_id=None):
   with urllib.request.urlopen(req, timeout=30) as resp:
     new_session_id = resp.headers.get("Mcp-Session-Id") or session_id
     raw = resp.read().decode("utf-8")
-    # Handle either plain JSON or SSE "data: {...}" lines
     for line in raw.splitlines():
       if line.startswith("data:"):
         raw = line[5:].strip()
