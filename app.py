@@ -1,13 +1,11 @@
-import asyncio
 import csv
 from datetime import date
 import json
 import os
 import re
+import urllib.request
 from flask import Flask, jsonify, render_template_string, request
 from groq import Groq
-from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
 
 app = Flask(__name__)
 
@@ -209,63 +207,92 @@ Return ONLY valid JSON with keys "weekly_pulse" and "fee_explainer":
     return jsonify({"error": str(e)}), 500
 
 
-async def trigger_zapier_mcp(doc_payload, email_subject, email_body):
-  results = {}
+def mcp_rpc_call(method: str, params: dict, req_id: int = 1, session_id=None):
   clean_url = ZAPIER_MCP_URL.strip()
-  headers = (
-      {"Authorization": f"Bearer {ZAPIER_MCP_API_KEY}"}
-      if ZAPIER_MCP_API_KEY and "token=" not in clean_url
-      else {}
+  headers = {
+      "Content-Type": "application/json",
+      "Accept": "application/json, text/event-stream",
+  }
+  if ZAPIER_MCP_API_KEY and "token=" not in clean_url:
+    headers["Authorization"] = f"Bearer {ZAPIER_MCP_API_KEY}"
+  if session_id:
+    headers["Mcp-Session-Id"] = session_id
+
+  body = json.dumps(
+      {"jsonrpc": "2.0", "id": req_id, "method": method, "params": params}
+  ).encode("utf-8")
+
+  req = urllib.request.Request(
+      clean_url, data=body, headers=headers, method="POST"
+  )
+  with urllib.request.urlopen(req, timeout=30) as resp:
+    new_session_id = resp.headers.get("Mcp-Session-Id") or session_id
+    raw = resp.read().decode("utf-8")
+    # Handle either plain JSON or SSE "data: {...}" lines
+    for line in raw.splitlines():
+      if line.startswith("data:"):
+        raw = line[5:].strip()
+        break
+    return (json.loads(raw) if raw else {}), new_session_id
+
+
+def trigger_zapier_mcp(doc_payload, email_subject, email_body):
+  results = {}
+  _, sid = mcp_rpc_call(
+      "initialize",
+      {
+          "protocolVersion": "2024-11-05",
+          "capabilities": {},
+          "clientInfo": {"name": "groww-milestone5", "version": "1.0.0"},
+      },
+      req_id=1,
   )
 
-  async with streamablehttp_client(clean_url, headers=headers) as (
-      read,
-      write,
-      _,
-  ):
-    async with ClientSession(read, write) as session:
-      await session.initialize()
-      tools_resp = await session.list_tools()
-      tool_names = [t.name for t in tools_resp.tools]
-      results["connected_tools"] = tool_names
+  tools_res, sid = mcp_rpc_call("tools/list", {}, req_id=2, session_id=sid)
+  tools = tools_res.get("result", {}).get("tools", [])
+  tool_names = [t.get("name", "") for t in tools]
+  results["connected_tools"] = tool_names
 
-      doc_tool = next(
-          (
-              t
-              for t in tool_names
-              if "docs" in t.lower() or "append" in t.lower()
-          ),
-          None,
-      )
-      gmail_tool = next(
-          (
-              t
-              for t in tool_names
-              if "gmail" in t.lower() or "draft" in t.lower()
-          ),
-          None,
-      )
+  doc_tool = next(
+      (t for t in tool_names if "docs" in t.lower() or "append" in t.lower()),
+      None,
+  )
+  gmail_tool = next(
+      (t for t in tool_names if "gmail" in t.lower() or "draft" in t.lower()),
+      None,
+  )
 
-      if doc_tool:
-        r1 = await session.call_tool(
-            doc_tool,
-            arguments={
+  if doc_tool:
+    r1, sid = mcp_rpc_call(
+        "tools/call",
+        {
+            "name": doc_tool,
+            "arguments": {
                 "instructions": "Append this JSON log to the document",
                 "text": "\n\n" + json.dumps(doc_payload, indent=2),
             },
-        )
-        results["google_docs"] = r1.content[0].text if r1.content else "Success"
+        },
+        req_id=3,
+        session_id=sid,
+    )
+    results["google_docs"] = r1.get("result", r1)
 
-      if gmail_tool:
-        r2 = await session.call_tool(
-            gmail_tool,
-            arguments={
+  if gmail_tool:
+    r2, sid = mcp_rpc_call(
+        "tools/call",
+        {
+            "name": gmail_tool,
+            "arguments": {
                 "instructions": "Create a Gmail draft without sending",
                 "subject": email_subject,
                 "body": email_body,
             },
-        )
-        results["gmail_draft"] = r2.content[0].text if r2.content else "Success"
+        },
+        req_id=4,
+        session_id=sid,
+    )
+    results["gmail_draft"] = r2.get("result", r2)
+
   return results
 
 
@@ -303,9 +330,7 @@ def approve_mcp():
         + f"\n{outputs['fee_explainer']['last_checked']}"
     )
 
-    mcp_res = asyncio.run(
-        trigger_zapier_mcp(doc_payload, email_subject, email_body)
-    )
+    mcp_res = trigger_zapier_mcp(doc_payload, email_subject, email_body)
     return jsonify({
         "status": "Approved & Executed",
         "doc_payload": doc_payload,
