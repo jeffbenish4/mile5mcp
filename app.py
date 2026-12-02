@@ -1,5 +1,6 @@
 import csv
 from datetime import date
+import io
 import json
 import os
 import re
@@ -48,19 +49,49 @@ def call_groq(prompt: str, max_tokens: int = 1600):
   return parse_json_safe(resp.choices[0].message.content)
 
 
-def load_reviews_sample():
+def format_csv_stream(text_stream):
+  reader = csv.DictReader(text_stream)
+  rows = []
+  for r in reader:
+    # Support flexible column names for any uploaded CSV
+    review_text = (
+        r.get("review_text")
+        or r.get("review")
+        or r.get("text")
+        or r.get("content")
+        or r.get("comment")
+        or ""
+    ).strip()
+    if not review_text:
+      # Fallback: join non-empty values if column names are custom
+      review_text = " | ".join([str(v) for v in r.values() if v]).strip()
+    if not review_text:
+      continue
+
+    dt = (r.get("date") or r.get("at") or r.get("created_at") or "recent").strip()
+    helpful = (
+        r.get("helpful_count") or r.get("thumbsUpCount") or r.get("likes") or "0"
+    ).strip()
+    rows.append(f"- [{dt}] (helpful={helpful}): {review_text[:260]}")
+  return rows
+
+
+def load_reviews_from_request(req):
+  if "file" in req.files and req.files["file"].filename:
+    uploaded = req.files["file"]
+    raw_bytes = uploaded.read()
+    text_data = raw_bytes.decode("utf-8", errors="replace")
+    rows = format_csv_stream(io.StringIO(text_data))
+    if not rows:
+      raise ValueError("Uploaded CSV appears empty or unreadable.")
+    return rows, uploaded.filename
+
   csv_path = os.path.join(
       os.path.dirname(__file__), "data", "groww_reviews.csv"
   )
-  rows = []
   with open(csv_path, mode="r", encoding="utf-8") as f:
-    reader = csv.DictReader(f)
-    for r in reader:
-      rows.append(
-          f"- [{r['date']}] (helpful={r['helpful_count']}):"
-          f" {r['review_text'][:260]}"
-      )
-  return rows
+    rows = format_csv_stream(f)
+  return rows, "groww_reviews.csv (Default)"
 
 
 HTML_PAGE = """
@@ -86,7 +117,6 @@ HTML_PAGE = """
       --bg-card: #FFFFFF;
       --border-light: #ECEDEF;
       --shadow-sm: 0 2px 10px rgba(68, 71, 91, 0.05);
-      --shadow-md: 0 8px 24px rgba(68, 71, 91, 0.08);
     }
 
     * { box-sizing: border-box; }
@@ -122,7 +152,6 @@ HTML_PAGE = """
       display: flex;
       align-items: center;
       gap: 12px;
-      text-decoration: none;
     }
     .brand-logo {
       width: 36px;
@@ -194,12 +223,15 @@ HTML_PAGE = """
       border-radius: 16px;
       padding: 28px;
       box-shadow: var(--shadow-sm);
+      margin-bottom: 24px;
+    }
+    .hero-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
       flex-wrap: wrap;
-      margin-bottom: 24px;
+      margin-bottom: 20px;
     }
     .hero-text h1 {
       margin: 0 0 6px;
@@ -212,6 +244,70 @@ HTML_PAGE = """
       color: var(--text-secondary);
       font-size: 14px;
       line-height: 1.5;
+    }
+
+    /* CSV Upload Dropzone */
+    .upload-zone {
+      border: 1.5px dashed #CBD5E1;
+      background: var(--bg-page);
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+      cursor: pointer;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--groww-green);
+      background: var(--groww-green-soft);
+    }
+    .upload-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .upload-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    .upload-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .upload-sub {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+    .file-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-outline {
+      background: #FFFFFF;
+      color: var(--text-primary);
+      border: 1px solid #D1D5DB;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-outline:hover {
+      border-color: var(--groww-green);
+      color: var(--groww-green-dark);
     }
 
     /* Buttons */
@@ -477,10 +573,10 @@ HTML_PAGE = """
         <div>
           <div class="brand-title">Groww Product Pulse</div>
         </div>
-        <span class="brand-sub">84 App Reviews • Zapier MCP</span>
+        <span id="datasetBadge" class="brand-sub">Default CSV (84 Reviews) • Zapier MCP</span>
       </div>
       <div class="stepper">
-        <span id="step1Pill" class="step-pill active">1. Analyze Reviews</span>
+        <span id="step1Pill" class="step-pill active">1. Upload / Analyze</span>
         <span id="step2Pill" class="step-pill">2. Review Pulse & Fee</span>
         <span id="step3Pill" class="step-pill">3. Approve MCP</span>
       </div>
@@ -490,17 +586,36 @@ HTML_PAGE = """
   <main class="container">
     <!-- Hero Action Card -->
     <section class="hero-card">
-      <div class="hero-text">
-        <h1>Review Intelligence & Customer Fee Clarity</h1>
-        <p>Extracts top user themes from Groww Play Store feedback, drafts a &le;250-word internal pulse, and prepares a neutral DP/fee explainer with human approval.</p>
+      <div class="hero-top">
+        <div class="hero-text">
+          <h1>Review Intelligence & Customer Fee Clarity</h1>
+          <p>Upload any Groww user reviews CSV (or analyze our built-in 84-review dataset) to generate a &le;250-word product pulse and neutral fee explainer.</p>
+        </div>
+        <div>
+          <button id="genBtn" class="btn btn-groww" onclick="generateInsights()">
+            <span id="genSpinner" class="spinner"></span>
+            <span id="genBtnText">Analyze Reviews</span>
+          </button>
+        </div>
       </div>
-      <div>
-        <button id="genBtn" class="btn btn-groww" onclick="generateInsights()">
-          <span id="genSpinner" class="spinner"></span>
-          <span id="genBtnText">Analyze Groww Reviews</span>
-        </button>
+
+      <!-- CSV File Uploader -->
+      <div id="dropZone" class="upload-zone" onclick="document.getElementById('csvFileInput').click()">
+        <div class="upload-info">
+          <div class="upload-icon">📄</div>
+          <div>
+            <div id="fileLabelTitle" class="upload-title">Using built-in dataset: groww_reviews.csv (84 reviews)</div>
+            <div id="fileLabelSub" class="upload-sub">Click here or drag &amp; drop a custom .csv file with review_text / date / helpful_count columns</div>
+          </div>
+        </div>
+        <div class="file-actions" onclick="event.stopPropagation()">
+          <input type="file" id="csvFileInput" accept=".csv,text/csv" style="display:none;" onchange="handleFileSelect(this.files[0])" />
+          <button type="button" class="btn-outline" onclick="document.getElementById('csvFileInput').click()">Choose CSV</button>
+          <button type="button" id="clearFileBtn" class="btn-outline" style="display:none; color:#DC2626;" onclick="clearUploadedFile()">Reset</button>
+        </div>
       </div>
-      <div id="genError" class="error-banner" style="width:100%;"></div>
+
+      <div id="genError" class="error-banner"></div>
     </section>
 
     <!-- Results Section -->
@@ -510,7 +625,7 @@ HTML_PAGE = """
         <div class="card" style="margin-bottom:0;">
           <div class="card-header">
             <h2 class="card-title">Top User Themes & Quotes</h2>
-            <span class="tag tag-green">Step 1 • Intelligence</span>
+            <span id="sourceFileTag" class="tag tag-green">Step 1 • Intelligence</span>
           </div>
           <div id="themesContainer" class="theme-list"></div>
           <div style="font-size:12px; font-weight:700; color:var(--text-secondary); margin-bottom:8px; text-transform:uppercase;">Supporting User Quotes</div>
@@ -578,6 +693,40 @@ HTML_PAGE = """
 
   <script>
     let latestData = null;
+    let selectedCsvFile = null;
+
+    // Drag and Drop support
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+        handleFileSelect(e.dataTransfer.files[0]);
+      }
+    });
+
+    function handleFileSelect(file) {
+      if (!file) return;
+      selectedCsvFile = file;
+      document.getElementById('fileLabelTitle').innerText = `Selected CSV: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+      document.getElementById('fileLabelSub').innerText = 'Ready to analyze your uploaded CSV reviews';
+      document.getElementById('clearFileBtn').style.display = 'inline-block';
+      document.getElementById('datasetBadge').innerText = `Custom CSV: ${file.name}`;
+    }
+
+    function clearUploadedFile() {
+      selectedCsvFile = null;
+      document.getElementById('csvFileInput').value = '';
+      document.getElementById('fileLabelTitle').innerText = 'Using built-in dataset: groww_reviews.csv (84 reviews)';
+      document.getElementById('fileLabelSub').innerText = 'Click here or drag & drop a custom .csv file with review_text / date / helpful_count columns';
+      document.getElementById('clearFileBtn').style.display = 'none';
+      document.getElementById('datasetBadge').innerText = 'Default CSV (84 Reviews) • Zapier MCP';
+    }
 
     async function generateInsights() {
       const btn = document.getElementById('genBtn');
@@ -587,14 +736,24 @@ HTML_PAGE = """
 
       btn.disabled = true;
       spinner.style.display = 'inline-block';
-      btnText.innerText = 'Analyzing 84 Reviews...';
+      btnText.innerText = selectedCsvFile ? `Analyzing ${selectedCsvFile.name}...` : 'Analyzing 84 Reviews...';
       errBox.style.display = 'none';
 
       try {
-        const res = await fetch('/api/analyze', { method: 'POST' });
+        const formData = new FormData();
+        if (selectedCsvFile) {
+          formData.append('file', selectedCsvFile);
+        }
+
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          body: formData
+        });
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || 'Failed to analyze reviews');
         latestData = data;
+
+        document.getElementById('sourceFileTag').innerText = `${data.total_rows} Rows • ${data.source_file}`;
 
         // Render Themes
         const themesEl = document.getElementById('themesContainer');
@@ -713,7 +872,7 @@ def home():
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
   try:
-    rows = load_reviews_sample()
+    rows, source_file = load_reviews_from_request(request)
     selected = rows[:45]
     today_str = date.today().isoformat()
 
@@ -741,9 +900,13 @@ Return ONLY valid JSON with keys "weekly_pulse" and "fee_explainer":
   - "last_checked": "Last checked: {today_str}"
 """)
 
-    return jsonify(
-        {"date": today_str, "insights": insights, "outputs": outputs}
-    )
+    return jsonify({
+        "date": today_str,
+        "source_file": source_file,
+        "total_rows": len(rows),
+        "insights": insights,
+        "outputs": outputs,
+    })
   except Exception as e:
     return jsonify({"error": str(e)}), 500
 
