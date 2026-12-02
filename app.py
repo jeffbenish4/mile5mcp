@@ -7,15 +7,15 @@ import re
 from flask import Flask, jsonify, render_template_string, request
 from groq import Groq
 from mcp import ClientSession
-from mcp.client.sse import sse_client
+from mcp.client.streamable_http import streamablehttp_client
 
 app = Flask(__name__)
 
-GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "")
+GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "").strip()
 ZAPIER_MCP_URL = os.environ.get(
     "ZAPIER_MCP_URL", "https://mcp.zapier.com/api/v1/connect"
-)
-ZAPIER_MCP_API_KEY = os.environ.get("YzFkODBkYTQtNjJlYS00OTgwLThhNTgtOWNiYzJjZjk2YjkxOlNJbTRMRFluc294U2lJUDRsMlZCdmxFU3VvOTlmTjg3UGxPL1dFaDFoYW89", "")
+).strip()
+ZAPIER_MCP_API_KEY = os.environ.get("YzFkODBkYTQtNjJlYS00OTgwLThhNTgtOWNiYzJjZjk2YjkxOlNJbTRMRFluc294U2lJUDRsMlZCdmxFU3VvOTlmTjg3UGxPL1dFaDFoYW89", "").strip()
 FREE_MODEL = "qwen/qwen3.8-27b"
 
 
@@ -196,10 +196,10 @@ Based on these Groww review insights:
 Return ONLY valid JSON with keys "weekly_pulse" and "fee_explainer":
 1. "weekly_pulse": string strictly <= 190 words containing top 3 themes summary, 3 supporting quotes, key observation, and 3 numbered action ideas (1), 2), 3)) ending cleanly.
 2. "fee_explainer": object with:
-   - "identified_fee_issue": string naming the fee/charge issue
-   - "explanation_bullets": array of 5 neutral, facts-only bullet strings explaining DP charges on demat sell transactions, statutory levies, and contract notes
-   - "source_links": ["https://groww.in/pricing", "https://groww.in/help/stocks,-f&o,-ipo/sx-demat-account/what-are-dp-charges"]
-   - "last_checked": "Last checked: {today_str}"
+  - "identified_fee_issue": string naming the fee/charge issue
+  - "explanation_bullets": array of 5 neutral, facts-only bullet strings explaining DP charges on demat sell transactions, statutory levies, and contract notes
+  - "source_links": ["https://groww.in/pricing", "https://groww.in/help/stocks,-f&o,-ipo/sx-demat-account/what-are-dp-charges"]
+  - "last_checked": "Last checked: {today_str}"
 """)
 
     return jsonify(
@@ -211,12 +211,18 @@ Return ONLY valid JSON with keys "weekly_pulse" and "fee_explainer":
 
 async def trigger_zapier_mcp(doc_payload, email_subject, email_body):
   results = {}
+  clean_url = ZAPIER_MCP_URL.strip()
   headers = (
       {"Authorization": f"Bearer {ZAPIER_MCP_API_KEY}"}
-      if ZAPIER_MCP_API_KEY
+      if ZAPIER_MCP_API_KEY and "token=" not in clean_url
       else {}
   )
-  async with sse_client(ZAPIER_MCP_URL, headers=headers) as (read, write):
+
+  async with streamablehttp_client(clean_url, headers=headers) as (
+      read,
+      write,
+      _,
+  ):
     async with ClientSession(read, write) as session:
       await session.initialize()
       tools_resp = await session.list_tools()
